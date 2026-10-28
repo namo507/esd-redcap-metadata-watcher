@@ -1,0 +1,23 @@
+{
+  "source_snapshot": "20261028T141415608974Z",
+  "source_extracted_at_utc": "2026-10-28T14:14:15.608974+00:00",
+  "verification_manifest": {
+    "project_id": 6277,
+    "project_title": "Caregiver - Respondent Verification Survey",
+    "records": 1699,
+    "fetched_at_utc": "2026-10-28T14:14:29.694094+00:00",
+    "sha256": "1be39f10035a42909af6cbbd8a41b5e4d5815b0f79b08348cf3067288c674283"
+  },
+  "raw_n": 2511,
+  "valid_n": 664,
+  "initially_cleared_n": 407,
+  "cleared_after_verification_n": 257,
+  "verification_records_n": 1699,
+  "previous_final_workbook_n": 664,
+  "retained_previous_n": 664,
+  "added_valid_n": 0,
+  "no_longer_valid_n": 0,
+  "eligibility_rule": "All four original survey sections complete AND (current Pay Now OR recomputed birth-year, ZIP and education verification all match)",
+  "unit": "PID-record response; unique individuals not proven across studies",
+  "source_mode": "Live REDCap API refresh"
+}

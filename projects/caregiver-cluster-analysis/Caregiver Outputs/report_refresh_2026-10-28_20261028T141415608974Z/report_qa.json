@@ -1,0 +1,19 @@
+{
+  "created_utc": "2026-10-28T18:51:34.995378+00:00",
+  "deliverable": "/Users/namomac/Downloads/Caregiver_Screening_Interim_Report_2026-10-28.docx",
+  "sha256": "b7583a45dfc1a011a49b3e8995efe32c1b75fc43c6a8585f5fc3a8e586e3508f",
+  "pages": 12,
+  "main_pages": 8,
+  "appendix_pages": 4,
+  "tables": 7,
+  "figures": 2,
+  "native_equations": 1,
+  "verified_n": 664,
+  "profile_n": 645,
+  "source_snapshot": "20261028T141415608974Z",
+  "numeric_review": "passed, independently reconciled to refreshed aggregates",
+  "visual_review": "passed, all 12 final page images opened and inspected",
+  "structural_review": "passed",
+  "source_reference_unchanged": true,
+  "raw_data_in_report": false
+}

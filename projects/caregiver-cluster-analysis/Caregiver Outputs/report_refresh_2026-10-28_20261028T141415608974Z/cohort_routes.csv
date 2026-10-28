@@ -1,0 +1,18 @@
+project_id,route,n
+4581,Out: survey never finished,204
+4581,Out: verification answers did not match,389
+4581,Valid: cleared by the bot screen (Pay Now),329
+4581,Valid: confirmed by the verification survey,177
+4581,Waiting: verification not answered yet,680
+4797,"Out: flagged, never sent verification",73
+4797,Out: survey never finished,46
+4797,Valid: cleared by the bot screen (Pay Now),58
+4931,"Out: flagged, never sent verification",5
+4931,Out: survey never finished,2
+4931,Valid: cleared by the bot screen (Pay Now),3
+5749,"Out: flagged, never sent verification",21
+5749,Out: survey never finished,137
+5749,Out: verification answers did not match,129
+5749,Valid: cleared by the bot screen (Pay Now),17
+5749,Valid: confirmed by the verification survey,80
+5749,Waiting: verification not answered yet,161

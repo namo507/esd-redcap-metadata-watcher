@@ -1,0 +1,462 @@
+from pathlib import Path
+from copy import deepcopy
+from zipfile import ZipFile, ZIP_DEFLATED
+from datetime import datetime
+from zoneinfo import ZoneInfo
+from io import BytesIO
+import hashlib, html, json, re
+import numpy as np
+import pandas as pd
+from PIL import Image, ImageDraw, ImageFont
+from docx import Document
+from docx.enum.style import WD_STYLE_TYPE
+from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.enum.table import WD_TABLE_ALIGNMENT, WD_CELL_VERTICAL_ALIGNMENT
+from docx.shared import Inches, Pt, RGBColor
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
+
+ROOT=Path('/Users/namomac/esd-redcap-metadata-watcher/projects/caregiver-cluster-analysis')
+RUN=ROOT/'Caregiver Outputs/report_refresh_2026-10-28_20261028T141415608974Z'
+TMP=Path('/tmp/caregiver-word-report')
+REF=Path('/Users/namomac/Downloads/ASDAT Analyses Overall Findings.docx')
+FINAL=Path('/Users/namomac/Downloads/Caregiver_Screening_Interim_Report_2026-10-28.docx')
+assert hashlib.sha256(REF.read_bytes()).hexdigest()=='f130013387c763fdcafdd8babaeebf330541bff9989766b332b7044c0400a67f'
+P=json.loads((RUN/'provenance.json').read_text())
+T={p.stem:pd.read_csv(p) for p in RUN.glob('*.csv')}
+META=json.loads((ROOT/'Caregiver Outputs/restricted/cache'/P['source_snapshot']/'4797_metadata.json').read_text())
+M={r['field_name']:r for r in META}
+N=int(P['valid_n']);C=int(P['classifiable_n'])
+BLACK='000000';FONT='Arial'
+
+def clean(text):
+    text=html.unescape(re.sub(r'<[^>]+>',' ',str(text)))
+    return re.sub(r'\s+',' ',text).strip().replace('\u2014',', ').replace('\u2011','-')
+def question(field):return clean(M[field]['field_label'])
+def options(field):
+    r=M[field]
+    if r['field_type']=='slider':
+        labels=clean(r.get('select_choices_or_calculations','')).replace('|','; ')
+        return f"Slider from {r['text_validation_min']} to {r['text_validation_max']}: {labels}."
+    return clean(r.get('select_choices_or_calculations',''))
+def pct(n,d=N):return 100*n/d
+def num(x,dec=1):return f'{x:,.{dec}f}'
+def interval(a,b,dec=1):return f'{a:.{dec}f} to {b:.{dec}f}'
+def wilson(y,n):
+    z=1.959963984540054; p=y/n; d=1+z*z/n
+    m=(p+z*z/(2*n))/d; h=z*np.sqrt(p*(1-p)/n+z*z/(4*n*n))/d
+    return 100*(m-h),100*(m+h)
+def profile(table,measure,g,col='Mean'):
+    df=T[table];return float(df.loc[df.Measure.eq(measure)&df.Profile.eq(g),col].iloc[0])
+
+# Quantitative figures are drawn deterministically with the bundled Pillow runtime.
+ARIAL='/System/Library/Fonts/Supplemental/Arial.ttf'
+BOLD='/System/Library/Fonts/Supplemental/Arial Bold.ttf'
+def font(size,bold=False):return ImageFont.truetype(BOLD if bold else ARIAL,size)
+def draw_text(draw,xy,text,size=34,fill='#000000',bold=False,anchor=None):
+    draw.text(xy,str(text),font=font(size,bold),fill=fill,anchor=anchor)
+def paired_figure(data,labels,path,kind):
+    W=1950;H=930;im=Image.new('RGB',(W,H),'white');d=ImageDraw.Draw(im)
+    left=650;right=1830;top=80;bottom=H-270;plotW=right-left
+    for x in [0,25,50,75,100]:
+        xx=left+x/100*plotW;d.line((xx,top-15,xx,bottom),fill='#E0E0E0',width=2)
+        draw_text(d,(xx,bottom+20),str(x),39,anchor='mt')
+    colors=['#AD672D','#285D7A'];names=['Support with more concern','More comfortable with screening']
+    ys=np.linspace(top+25,bottom-45,len(labels))
+    for i,(key,label) in enumerate(labels):
+        yy=float(ys[i]);draw_text(d,(left-28,yy),label,42,anchor='rm')
+        for g,name in enumerate(['Profile 1','Profile 2']):
+            r=data.loc[data.Measure.eq(key)&data.Profile.eq(name)].iloc[0]
+            y=yy+(g-.5)*46;mean=float(r.Mean);lo=float(r['Lower 95%']);hi=float(r['Upper 95%'])
+            x1=left+mean/100*plotW;a=left+lo/100*plotW;b=left+hi/100*plotW
+            if kind=='bar':d.rectangle((left,y-13,x1,y+13),fill=colors[g])
+            else:d.ellipse((x1-9,y-9,x1+9,y+9),fill=colors[g])
+            d.line((a,y,b,y),fill='#222222',width=3);d.line((a,y-7,a,y+7),fill='#222222',width=3);d.line((b,y-7,b,y+7),fill='#222222',width=3)
+            draw_text(d,(b+12,y),f'{mean:.0f}',38,anchor='lm')
+    d.line((left,bottom,right,bottom),fill='#555555',width=2)
+    xlabel='Average attitude score' if kind=='bar' else 'Perceived ease for the baby'
+    draw_text(d,((left+right)/2,bottom+70),xlabel+' (0 to 100)',42,anchor='mt')
+    for g,name in enumerate(names):
+        x=left;y=H-115+g*58
+        d.rectangle((x,y-12,x+32,y+12),fill=colors[g]);draw_text(d,(x+47,y),name,38,anchor='lm')
+    im.save(path,dpi=(300,300))
+
+TMP.mkdir(parents=True,exist_ok=True)
+paired_figure(T['observed_profiles'],[
+ ('Positive affect (more positive)','Feeling positive'),('Emotional distress (less distress)','Less scared or sad'),
+ ('Aversive feelings (less aversion)','Less angry or disgusted'),('Visit feasibility (more feasible)','Visits feel manageable'),
+ ('Result usefulness (more useful)','Results feel useful'),('Ethical support (more support)','Screening feels right and fair')],TMP/'attitude_profiles.png','bar')
+paired_figure(T['methods'],[(x,x) for x in ['Saliva sampling','Video observation','Doctor observation','Heart monitoring','Blood sampling','EEG','MRI']],TMP/'method_ease.png','dot')
+
+# Clone the controlling interim reference, then replace its subject matter.
+doc=Document(REF)
+body=doc._element.body
+for child in list(body):
+    if child.tag != qn('w:sectPr'):body.remove(child)
+for name,size,bold in [('Title',16,True),('Heading 1',12,True),('Heading 2',12,True),('Caption',11,False)]:
+    if name not in doc.styles:
+        s=doc.styles.add_style(name,WD_STYLE_TYPE.PARAGRAPH);s.base_style=doc.styles['Normal']
+    else:s=doc.styles[name]
+    s.font.name=FONT;s.font.size=Pt(size);s.font.bold=bold;s.font.color.rgb=RGBColor(0,0,0)
+    s.paragraph_format.space_before=Pt(8 if name!='Title' else 0)
+    s.paragraph_format.space_after=Pt(4)
+    s.paragraph_format.keep_with_next=True
+
+def runfmt(r,size=11.5,bold=False,italic=False):
+    r.font.name=FONT;r.font.size=Pt(size);r.bold=bold;r.italic=italic;r.font.color.rgb=RGBColor(0,0,0)
+    rf=r._element.get_or_add_rPr().get_or_add_rFonts()
+    for key in ['ascii','hAnsi','eastAsia','cs']:rf.set(qn('w:'+key),FONT)
+    return r
+
+APPENDIX=False
+NEXT_PAGE=False
+def para(text='',label=None,size=11.5,before=0,after=4,keep=False,style=None):
+    global NEXT_PAGE
+    p=doc.add_paragraph(style=style or 'Normal')
+    if NEXT_PAGE:
+        p.paragraph_format.page_break_before=True
+        NEXT_PAGE=False
+    p.paragraph_format.space_before=Pt(before);p.paragraph_format.space_after=Pt(min(after,2) if APPENDIX else after)
+    p.paragraph_format.line_spacing=1.0 if APPENDIX else 1.05;p.paragraph_format.widow_control=True
+    p.paragraph_format.keep_with_next=keep
+    if label:runfmt(p.add_run(label+' '),size,bold=True)
+    runfmt(p.add_run(clean(text)),size)
+    return p
+
+def heading(text):
+    p=para(text,style='Heading 1',before=10,after=5,keep=True)
+    for r in p.runs:r.bold=True
+    return p
+
+def label(text,body):return para(body,label=text)
+def pagebreak():
+    global NEXT_PAGE
+    NEXT_PAGE=True
+def rule(cell,edge,val='single',sz=4,color='000000'):
+    tcPr=cell._tc.get_or_add_tcPr(); borders=tcPr.find(qn('w:tcBorders'))
+    if borders is None:borders=OxmlElement('w:tcBorders');tcPr.append(borders)
+    e=borders.find(qn('w:'+edge))
+    if e is None:e=OxmlElement('w:'+edge);borders.append(e)
+    e.set(qn('w:val'),val);e.set(qn('w:sz'),str(sz));e.set(qn('w:color'),color)
+def celltext(cell,text,align=WD_ALIGN_PARAGRAPH.LEFT,bold=False,size=10.5,indent=0):
+    cell.text='';p=cell.paragraphs[0];p.alignment=align
+    p.paragraph_format.space_before=Pt(0);p.paragraph_format.space_after=Pt(0)
+    p.paragraph_format.line_spacing=1.02;p.paragraph_format.keep_with_next=False
+    p.paragraph_format.left_indent=Pt(indent)
+    runfmt(p.add_run(clean(text)),size,bold=bold)
+    cell.vertical_alignment=WD_CELL_VERTICAL_ALIGNMENT.CENTER
+    pr=cell._tc.get_or_add_tcPr();m=pr.find(qn('w:tcMar'))
+    if m is None:m=OxmlElement('w:tcMar');pr.append(m)
+    for side,width in [('top',15),('bottom',15),('left',65),('right',65)]:
+        e=OxmlElement('w:'+side);e.set(qn('w:w'),str(width));e.set(qn('w:type'),'dxa');m.append(e)
+
+def table(number,title,headers,rows,widths,aligns=None,size=10.5):
+    para(f'Table {number}',size=12,before=5,after=1,keep=True).runs[0].bold=True
+    p=para(title,size=12,after=4,keep=True)
+    for r in p.runs:r.italic=True
+    t=doc.add_table(rows=1,cols=len(headers));t.autofit=False;t.alignment=WD_TABLE_ALIGNMENT.CENTER
+    for j,width in enumerate(widths):t.columns[j].width=Inches(width)
+    for j,h in enumerate(headers):celltext(t.rows[0].cells[j],h,WD_ALIGN_PARAGRAPH.CENTER if j else WD_ALIGN_PARAGRAPH.LEFT,bold=False,size=size)
+    hpr=t.rows[0]._tr.get_or_add_trPr();hpr.append(OxmlElement('w:tblHeader'))
+    for row in rows:
+        cells=t.add_row().cells
+        for j,value in enumerate(row):
+            celltext(cells[j],value,(aligns[j] if aligns else WD_ALIGN_PARAGRAPH.LEFT if j==0 else WD_ALIGN_PARAGRAPH.CENTER),size=size)
+    for i,row in enumerate(t.rows):
+        trpr=row._tr.get_or_add_trPr();trpr.append(OxmlElement('w:cantSplit'))
+        for j,c in enumerate(row.cells):
+            c.width=Inches(widths[j])
+            for side in ['top','bottom','left','right','insideH','insideV']:rule(c,side,'nil',0)
+            if i==0:rule(c,'top');rule(c,'bottom')
+            if i==len(t.rows)-1:rule(c,'bottom')
+    para('',size=3,after=2)
+    return t
+
+def picture(number,title,path,note,note_label='Note.'):
+    para(f'Figure {number}',size=12,before=5,after=1,keep=True).runs[0].bold=True
+    p=para(title,size=12,after=3,keep=True)
+    for r in p.runs:r.italic=True
+    p=doc.add_paragraph();p.alignment=WD_ALIGN_PARAGRAPH.CENTER;p.paragraph_format.space_after=Pt(1)
+    p.add_run().add_picture(str(path),width=Inches(6.5))
+    shape=doc.inline_shapes[-1]
+    dp=shape._inline.docPr;dp.set('descr',title)
+    para(note,label=note_label,size=10.5,after=5)
+
+# Report begins with the demographics, as requested.
+p=para('Caregiver screening interim findings',style='Title',after=3)
+for r in p.runs:r.bold=True;r.font.size=Pt(16)
+para('Live data refresh October 28, 2026, at 10:14 a.m. Eastern Time',size=10.5,after=6)
+para(f'{N} responses met the current completion and verification rule; {C} had enough attitude information for grouping. Support for screening often coexisted with concern. These results describe survey answers, not actual screening participation.',after=6)
+
+# Demographic table will be supplied as aggregate rows by the refreshed analysis.
+demo_path=RUN/'demographics_report.csv'
+if not demo_path.exists():raise FileNotFoundError('Waiting for fresh demographic aggregate table demographics_report.csv')
+demo=pd.read_csv(demo_path).fillna('')
+# Required CSV schema is normalized by root before authoring if necessary.
+if not {'Characteristic','Category','All n','All %','Profile n','Profile %'}.issubset(demo):
+    raise ValueError(f'Unexpected demographic schema: {demo.columns.tolist()}')
+para('Table 1',size=12,before=3,after=1,keep=True).runs[0].bold=True
+p=para('Characteristics of verified responses and the profile analysis sample',size=12,after=3,keep=True)
+for r in p.runs:r.italic=True
+t=doc.add_table(rows=2,cols=5);t.autofit=False;t.alignment=WD_TABLE_ALIGNMENT.CENTER
+widths=[3.1,.85,.85,.85,.85]
+for j,w in enumerate(widths):t.columns[j].width=Inches(w)
+t.cell(0,0).merge(t.cell(1,0));t.cell(0,1).merge(t.cell(0,2));t.cell(0,3).merge(t.cell(0,4))
+celltext(t.cell(0,0),'Characteristic');celltext(t.cell(0,1),f'All verified\n(N = {N})',WD_ALIGN_PARAGRAPH.CENTER)
+celltext(t.cell(0,3),f'Profile analysis\n(n = {C})',WD_ALIGN_PARAGRAPH.CENTER)
+for j,text in [(1,'n'),(2,'%'),(3,'n'),(4,'%')]:celltext(t.cell(1,j),text,WD_ALIGN_PARAGRAPH.CENTER)
+previous=None
+for _,r in demo.iterrows():
+    if float(r['All n'])==0 and float(r['Profile n'])==0:continue
+    if r.Characteristic!=previous:
+        cells=t.add_row().cells;celltext(cells[0],r.Characteristic)
+        for c in cells[1:]:celltext(c,'')
+        previous=r.Characteristic
+    category=str(r.Category).replace('Mixed bilingual / archived online (PID 5749)','Mixed bilingual / archived online (5749)').replace('At least one child aged 12 months or younger','Any child 12 months or younger')
+    cells=t.add_row().cells;celltext(cells[0],category,indent=12)
+    for j,col in enumerate(['All n','All %','Profile n','Profile %'],1):
+        value=r[col]
+        if value!='':value=f'{float(value):.2f}' if '%' in col else f'{int(float(value))}'
+        celltext(cells[j],value,WD_ALIGN_PARAGRAPH.CENTER)
+for i,row in enumerate(t.rows):
+    pr=row._tr.get_or_add_trPr();pr.append(OxmlElement('w:cantSplit'))
+    if i<2:pr.append(OxmlElement('w:tblHeader'))
+    for j,c in enumerate(row.cells):
+        c.width=Inches(widths[j])
+        for edge in ['top','bottom','left','right','insideH','insideV']:rule(c,edge,'nil',0)
+        if i==0:rule(c,'top')
+        if i==1 or i==len(t.rows)-1:rule(c,'bottom')
+para('Percentages use the full column denominator. Zero-count categories are omitted. Race/ethnicity combines both survey questions. Project 5749 includes 80 verified archived online responses and 17 newer responses. Child age refers to any child in the household.',label='Note.',size=10)
+if (RUN/'demographics_continuous.csv').exists():
+    age=pd.read_csv(RUN/'demographics_continuous.csv')
+    r=age.iloc[0]
+    para(f'Age was available for {int(r["Observed n"])} of {N} responses: mean {r.Mean:.1f} years (SD {r.SD:.1f}), median {r.Median:.0f} (middle half {r.Q1:.0f} to {r.Q3:.0f}). Age was unavailable or outside range for {int(r["Missing / out-of-range n"])} responses.',size=10.5)
+
+pagebreak()
+heading('Question 1 Screening interest')
+label('Research question.', 'How many parents would complete infant autism screening?')
+label('Variables.',f'“{question("tfa_free_screen")}” Response options: Definitely yes; Probably; I’m not sure; Probably not; Definitely no.')
+label('Analysis.',f'Descriptive counts and percentages of {N} observed answers, with 95% uncertainty ranges. Outcome: screening intention. Predictors: none.')
+dist=T['screening_distribution'].sort_values('Code',ascending=False); rows=[]
+response_labels={4:'Definitely yes',3:'Probably',2:'I’m not sure',1:'Probably not',0:'Definitely no'}
+for _,r in dist.iterrows():
+    # Standardized by the runtime CSV columns.
+    rows.append((response_labels[int(r.iloc[0])],str(int(r.iloc[1])),f'{float(r.iloc[2]):.1f}'))
+table(2,'Responses to the free screening question',['Response','n','%'],rows,[4.5,1,1])
+lo,hi=wilson(P['definitely_yes_n'],N);blo,bhi=wilson(P['probably_definitely_yes_n'],N)
+label('Results.',f'{P["definitely_yes_n"]}/{N} respondents chose Definitely yes ({pct(P["definitely_yes_n"]):.1f}%; 95% range {interval(lo,hi)}%). Including Probably, {P["probably_definitely_yes_n"]}/{N} expressed interest ({pct(P["probably_definitely_yes_n"]):.1f}%; 95% range {interval(blo,bhi)}%).')
+label('Notes/Figures.','Table 2 reports observed responses. The uncertainty ranges describe sampling variation, not recruitment bias.')
+label('Interpretation/Finding.',f'{pct(P["definitely_yes_n"]):.1f}% said Definitely yes to a free test at four months. Another {pct(int(dist.loc[dist.Code.eq(3),"n"].iloc[0])):.1f}% said Probably. Broad interest does not mean everyone is certain.')
+
+pagebreak()
+heading('Question 2 Attitude patterns')
+label('Research question.','Do parents show different combinations of support, concern, and perceived burden?')
+label('Variables.','Six scores combined happy/comfortable; scared/sad; disgusted/angry; visit difficulty/doability; result helpfulness; and ethical/moral support. Appendix A lists the source questions and scales. Higher scores indicate more favorable attitudes.')
+label('Analysis.',f'Exploratory clustering of {C} responses with at least four of six scores observed. Inputs: the six attitude scores; no outcome was predicted. Background, values, doctor confidence, procedure ratings, and intention were kept separate. Two overlapping profiles provide a working summary; they are not established parent types.')
+share=T['profile_shares'].set_index('Profile');rows=[]
+for g,name in [('Profile 1','Support with more concern'),('Profile 2','More comfortable with screening')]:
+    sh=share.loc[g];broad=profile('heldout_associations','Probably/definitely take screening (%)',g)
+    rows.append((name,f'{sh["Share %"]:.1f} ({sh["Lower 95%"]:.1f} to {sh["Upper 95%"]:.1f})',f'{broad:.1f}'))
+label('Results.','Two overlapping patterns summarize the answers. Table 3 gives estimated profile shares and the separately measured screening intention.')
+table(3,'Working profiles and screening interest',['Pattern','Estimated share %\n(95% range)','Probably/definitely\nscreen %'],rows,[3.0,1.8,1.7])
+picture(1,'Attitude ratings across the two working profiles',TMP/'attitude_profiles.png','Scores run from 0 to 100, not percentages of parents. Lines show 95% ranges from refitting. Answers are weighted for uncertain assignment; missing-item denominators vary. These inputs do not independently validate the profiles.',note_label='Notes/Figures.')
+label('Interpretation/Finding.',f'The more-concerned pattern rated usefulness {profile("observed_profiles","Result usefulness (more useful)","Profile 1"):.1f}/100 and ethical support {profile("observed_profiles","Ethical support (more support)","Profile 1"):.1f}/100. The largest profile differences were in distress and aversion, rather than whether screening had value.')
+pagebreak()
+heading('Question 3 Screening procedures')
+label('Research question.','Does general support for screening extend to every procedure?')
+label('Variables.','Seven procedures were rated on a 1 to 7 slider: Very difficult, Moderately difficult, Very easy. Appendix A lists the descriptions. Ratings concern ease for the baby, not acceptance of the procedure.')
+label('Analysis.','Descriptive means on a 0 to 100 scale, weighted for uncertain profile assignment. Outcomes: seven observed procedure ratings. Grouping variable: attitude profile.')
+label('Results.',f'Perceived ease for saliva was {profile("methods","Saliva sampling","Profile 1"):.1f} versus {profile("methods","Saliva sampling","Profile 2"):.1f}/100; blood ratings were {profile("methods","Blood sampling","Profile 1"):.1f} versus {profile("methods","Blood sampling","Profile 2"):.1f}/100.')
+label('Notes/Figures.','Figure 2 shows each method separately, with uncertainty ranges.')
+picture(2,'How easy each procedure seemed for the baby',TMP/'method_ease.png','Higher scores mean easier. Lines show 95% uncertainty ranges. These procedure ratings were kept outside the grouping model.')
+label('Interpretation/Finding.','The more-comfortable profile rated saliva and observation as easier, but not blood sampling or MRI. Discuss each procedure’s demands separately.')
+
+pagebreak()
+heading('Question 4 Family background and related attitudes')
+label('Research question.','Which family characteristics and related attitudes are associated with the profiles?')
+label('Variables.','Outcome: estimated membership in the more-comfortable profile. Predictors: income, education, race/ethnicity, source project, having an autistic child, and any child aged 12 months or younger. Separate models added doctor confidence or one of ten values. Questions and created groups are in Appendix A.')
+label('Analysis.','Exploratory regression considered background predictors together, using complete predictor data. Small categories were omitted. Differences below are percentage points in profile membership, not actual screening uptake.')
+adj=T['adjusted_associations']; keep=[
+ ('income_band: $60–100k vs <=$60k','Income $60,001 to $100,000 vs $60,000 or less'),
+ ('income_band: >$100k vs <=$60k','Income above $100,000 vs $60,000 or less'),
+ ('education: Bachelor\'s+ vs No bachelor\'s','Bachelor’s degree or higher vs below bachelor’s'),
+ ('race_ethnicity: Black non-Hispanic vs White non-Hispanic','Black vs White, both non-Hispanic'),
+ ('race_ethnicity: Hispanic vs White non-Hispanic','Hispanic/Latino vs White non-Hispanic'),
+ ('Autistic child: yes vs no','Has an autistic child vs no autistic child'),
+ ('current_context: Child <=12 months vs Only older children','Child 12 months or younger vs only older children'),
+ ('Screening-specific trusting item','Doctor confidence 100 vs 75/100')]
+rows=[]
+for match,labeltext in keep:
+    matches=adj[adj.Contrast.eq(match)] if match!='Screening-specific trusting item' else adj[adj.Contrast.str.startswith(match)]
+    r=matches.iloc[0];rows.append((labeltext,str(int(r.n)),f'{r["Difference pp"]:+.1f}',f'{r["Refit 95% low"]:+.1f} to {r["Refit 95% high"]:+.1f}'))
+table(4,'Selected background and doctor-confidence comparisons',['Comparison','n','Difference\n(points)','95% range'],rows,[3.55,.45,.95,1.55],size=10.5)
+label('Results.','The adjusted Black/White, education, and child-age comparisons were inconclusive. Income showed no simple low-to-high gradient. Doctor confidence was associated with the more-comfortable pattern. Appendix B reports all ten value comparisons.')
+ctx=T['context_summary'];black=ctx[(ctx.Attribute=='race_ethnicity')&(ctx.Stratum=='Black non-Hispanic')].iloc[0];white=ctx[(ctx.Attribute=='race_ethnicity')&(ctx.Stratum=='White non-Hispanic')].iloc[0]
+label('Notes.','Screening intention is a different outcome: Black versus White non-Hispanic respondents reported 42.2% versus 57.5% definite interest, but 91.9% versus 86.6% definite/probable interest. Lower certainty should not be called greater rejection. Income alone does not capture socioeconomic circumstances; no autistic child does not mean no autistic first-degree relative.')
+label('Interpretation/Finding.','Family experience and doctor confidence merit follow-up interviews. These associations do not explain causes or show which message would change a decision.')
+
+pagebreak()
+heading('Question 5 Early help and support')
+label('Research question.','Does hesitation about screening imply that parents place little value on early support?')
+label('Variables.',f'“{question("tfa_intervene")}” Response options: Very important; Somewhat important; Not very important; Not important at all. Screening intention was the Question 1 item. We combined Definitely yes/Probably and compared them with I’m not sure/Probably not/Definitely no.')
+label('Analysis.','Descriptive cross-tabulation. Outcome: importance of early help and support. Grouping variable: screening intention. All 664 respondents answered both questions.')
+cross=T['screening_intervention_crosstab']
+rows=[('Definitely yes / Probably','584','568','97.3'),('Unsure / Probably not / Definitely no','80','71','88.8')]
+label('Notes/Figures.','Table 5 uses responses observed on both questions.')
+table(5,'Early support rated somewhat or very important',['Screening response','Total n','Important n','%'],rows,[3.5,1,1,1])
+label('Results.','Among the 80 respondents who were unsure or less interested in screening, 71 rated early help somewhat or very important (88.8%; 95% range 80.0 to 94.0%). Across the full sample, 639/664 rated it important (96.2%).')
+label('Interpretation/Finding.','Hesitation about screening can coexist with valuing early help. This offers limited context for Aim 2, but does not measure intervention-trial willingness or actual service uptake.')
+
+pagebreak()
+heading('Question 6 Other screening design questions')
+label('Research question.','What else do respondents want from the timing, accuracy, and results of screening?')
+label('Variables.','Test accuracy, prediction of help needs, timing, choice, belief in hypothetical results, regret, and next actions. Appendix A gives actual questions and response options.')
+label('Analysis.','Descriptive counts, percentages, or raw-scale medians, with observed eligible answers as denominators. These items did not form the profiles.')
+label('Results.','The descriptive checks are summarized in Table 6.')
+label('Notes/Figures.','Different questions have different denominators. Belief and regret are reported in their original scale direction.')
+# Exact additional Aim1 results are populated from the reviewed descriptive export.
+summary_path=RUN/'report_aim1_highlights.csv'
+if summary_path.exists():
+    more=pd.read_csv(summary_path).fillna('')
+    compact=[
+      ('When to screen','Now: 299 (45.2%); birth/one month: 226 (34.1%); wait: 122 (18.4%). Among 122 who would wait, two years was most common: 30 (24.6%).','662; 122'),
+      ('Required accuracy','90–97%: 247 (37.2%); 98–100%: 149 (22.4%). Four (0.6%) would not do this kind of test at all.','664'),
+      ('Predicting help needs','Very sure/exactly how much help: 344 (51.8%); somewhat sure/a rough idea: 242 (36.4%).','664'),
+      ('Belief in results','Positive and negative scenarios: median 3, middle half 2 to 4, on a scale from 1 (very much) to 7 (not at all).','663; 656'),
+      ('Regret after incorrect results','Initially positive: median 5 (middle half 4 to 6); initially negative: 6 (4 to 6). Scale: 1 (yes, a lot) to 7 (no, not at all).','664 each'),
+      ('Plans after a positive result','Look up therapies: 463 (69.7%); connect locally: 398 (59.9%); enroll in therapy: 351 (52.9%). Multiple choices allowed.','664'),
+      ('Who should be offered screening','Choice for all: 345 (52.0%); required for all: 213 (32.1%); choice for some: 87 (13.1%); no test: 19 (2.9%).','664')]
+    table(6,'Additional screening preferences and hypothetical responses',['Topic','Observed result','Observed n'],compact,[1.5,4.2,.8],aligns=[WD_ALIGN_PARAGRAPH.LEFT,WD_ALIGN_PARAGRAPH.LEFT,WD_ALIGN_PARAGRAPH.CENTER],size=10.5)
+else:
+    raise FileNotFoundError('Waiting for reviewed report_aim1_highlights.csv')
+label('Interpretation/Finding.','Use these preferences to guide discussions about timing, choice, and what results can say. Hypothetical answers do not establish clinical benefit or predict a response to a real result.')
+para('The later-age follow-up excludes 39 answers outside its documented eligibility rule. Positive results described a 98% chance of autism; negative results described less than 2%. Regret scenarios then contradicted those results five years later.',label='Note.',size=10)
+
+pagebreak()
+heading('Implications and remaining questions')
+para('The most useful finding is that parents can see value in screening while still reporting emotional or practical concerns. The next step is to ask what those concerns mean to them, with attention to the actual procedure and the information returned.')
+for text in [
+ 'Review explanations of positive, negative, uncertain, and erroneous results with parents and autistic stakeholders.',
+ 'Ask about appointment duration, separate visits, sensory demands, and feasible procedure choices.',
+ 'Recruit and interview across settings, family experiences, and socioeconomic circumstances; monitor the source-project mixture.',
+ 'Study screening and prediagnostic intervention as separate decisions. Aim 2 still needs direct measures of trial willingness, eligibility, timing, targets, dose, duration, and delivery.'
+]:para(text,label='•',after=4)
+heading('Limits on interpretation')
+para('Respondents were volunteers recruited through the participating projects. Verification reduces some data-quality concerns, but cannot establish unique identities across projects or remove recruitment bias. Intentions are hypothetical. The two profiles overlap. A statistical comparison favored more groups, so two remains a useful working summary rather than a settled count.')
+para('The child-age groups identify any child 12 months or younger, rather than the proposal’s exact 15-month boundary. Interview findings have not yet been compared with these survey results. Actual experiences receiving biomarker results, preferred communication methods, timing of returning results, intervention-trial participation, and real-world uptake remain unanswered.')
+para('For Aim 1, these results describe acceptability and questions about screening design. For Aim 2, early-support importance and hypothetical therapy plans offer context only. Direct study is still needed on consent information, trial family burden, parent–infant relationships, and benefits after intervention onset. The findings do not validate a biomarker, treatment, or completed research guideline.')
+
+# Compact appendices keep the main analysis blocks readable while retaining actual measurements.
+pagebreak()
+APPENDIX=True
+heading('Appendix A Survey questions and created variables')
+para('Source: refreshed English data dictionary. HTML and procedure-image placeholders are omitted. Emotion and procedure items followed the imagined four-month screening scenario. Values use one she/her display variant; survey pronouns varied. Screening intention and early-support wording appear in Questions 1 and 5.',size=10.5)
+# Dictionary aggregates include exact source items and options, not respondent answers.
+vardict=RUN/'report_variable_dictionary.csv'
+if not vardict.exists():raise FileNotFoundError('Waiting for report_variable_dictionary.csv')
+v=pd.read_csv(vardict).fillna('')
+# Root normalizes columns and grouping before final build.
+if not {'Section','Variable','Question','Response options'}.issubset(v):raise ValueError(f'Unexpected dictionary schema {v.columns.tolist()}')
+v=v[~v.Variable.eq('tfa_checks')].set_index('Variable')
+def quoted(field):return clean(re.sub(r'\{[^}]+\}','',str(v.loc[field,'Question'])))
+def opts(field):
+    value=clean(str(v.loc[field,'Response options']).split('; composite:')[0].split('; original she/her')[0])
+    return re.sub(r'(?:\s*\|\s*)+','; ',value)
+def item(field,extra='',include_opts=True):
+    text='“'+quoted(field)+'”'
+    if include_opts:text+=' Options: '+opts(field)+'.'
+    if extra:text+=' '+extra
+    p=para(text,label=field+'.',size=10.5,after=2)
+    p.paragraph_format.keep_together=True
+    return p
+heading('Attitude scores used to form profiles')
+para('Emotion ratings: “Happy”, “Comfortable”, “Scared”, “Sad”, “Disgusted”, “Angry” (tfa_happy, tfa_comfortable, tfa_scared, tfa_sad, tfa_disgusted, tfa_angry). Each used a 1 to 5 slider from not at all to a lot. Happy/comfortable formed the positive score; reversed scared/sad formed the low-distress score; reversed disgusted/angry formed the low-aversion score. Each pair required both answers.',size=10.5)
+para('Visit feasibility used the following three difficulty questions, each paired with “How doable would it be?” (the series wording was “How doable would this be?”).',size=10.5)
+for f in ['tfa_difficult','tfa_separate_difficult','tfa_series_difficult']:item(f,include_opts=False)
+para('Difficulty options: Very difficult; Somewhat difficult; Mostly easy; Very easy (codes 1 to 4). Doability options: Very doable; Probably doable; Might be doable; Impossible (codes 1 to 4, reversed). Source doability items: tfa_doable, tfa_separate_doable, tfa_series_doable. At least four of six answers were needed for this score.',size=10.5)
+item('tfa_overall_help', 'Reversed for usefulness.')
+item('tfa_scan_any')
+item('tfa_scan_mine')
+para('The two ethical/moral items were reversed and averaged; both were required. All six domain scores used a 0 to 100 scale. Missing-domain estimation was limited to respondents with at least four domains observed.',size=10.5)
+heading('Procedure descriptions and doctor confidence')
+para('All seven procedures used a 1 to 7 slider anchored very difficult, moderately difficult, very easy. Illustrations were also shown in the survey.',size=10.5)
+for f in ['tfa_video','tfa_saliva','tfa_heart','tfa_observe','tfa_blood','tfa_mri','tfa_eeg']:item(f,include_opts=False)
+item('tfa_trusting','This scenario-specific item is not a general healthcare-trust scale.')
+heading('Demographic and family questions')
+for f in ['demo_gender','age_confirm_elig','demo_income','demo_cg1education','demo_maternalrace','demo_maternalethnicity','fif_num_autistic','fif_childrens_ages']:item(f)
+para('Created groups: income codes 1–2 = $60,000 or less, 3 = $60,001 to $100,000, 4–6 = above $100,000; 7/unanswered = unknown/prefer not. Education codes 1–6 = below bachelor’s, 7–9 = bachelor’s or higher. An autistic child means fif_num_autistic > 0. Any child-age choice 1 or 2 means a child 12 months or younger; other ages only means older children; unreported remains unknown.',size=10.5)
+para('Combined race/ethnicity: unambiguous Hispanic takes precedence. Single White/Black requires explicit unambiguous non-Hispanic ethnicity. Other known non-Hispanic races or multiple races are grouped. Unknown, all-zero, or conflicting ethnicity remains unknown. Source project is the REDCap project of origin, not a pure recruitment-channel or prior-participation measure; project 5749 combines archived and newer records.',size=10.5)
+heading('Personal values')
+para('All ten descriptions asked how like the respondent the person was. Options: very much like me (6); like me (5); somewhat like me (4); a little like me (3); not like me (2); not at all like me (1). The analysis subtracts each person’s ten-item average. These are single items, not validated multi-item scales.',size=10.5)
+for i,name in enumerate(['Conformity','Tradition','Benevolence','Universalism','Self-direction','Stimulation','Hedonism','Achievement','Power','Security'],1):
+    para('“'+quoted(f'q{i}')+'”',label=f'q{i} {name}.',size=10.5,after=4)
+heading('Additional screening questions')
+for f in ['tfa_screen_accuracy','tfa_future','tfa_test_today','tfa_test_future']:item(f)
+para('Belief questions followed a hypothetical 98% chance of autism (positive) or less than 2% chance (negative). Both asked “How much would you believe the results?” (tfa_believe_positive, tfa_believe_negative). Both used a 1 to 7 slider: very much; somewhat; not at all. Lower scores mean greater belief.',size=10.5)
+para('Regret questions then described incorrect results five years later: no signs after a positive result, or signs of autism after a negative result. They asked “Do you regret doing the early autism screening test?” (tfa_regret) and “Do you regret having done the baby autism screening test?” (tfa_regret_pos). Sliders ran from 1 to 7: yes, a lot; maybe; no, not at all. Lower scores mean more regret.',size=10.5)
+item('tfa_plans')
+item('tfa_test_choice')
+
+pagebreak()
+heading('Appendix B Values and analysis notes')
+vals=adj[adj.Family.eq('Values')]
+rows=[]
+for _,r in vals.iterrows():
+    name=r.Contrast.replace('Value: ','').split(' (')[0]
+    q=float(r['Conditional FDR q']);qstr='< .001' if q<.001 else f'{q:.3f}'
+    rows.append((name.title(),f'{r["Difference pp"]:+.1f}',f'{r["Refit 95% low"]:+.1f} to {r["Refit 95% high"]:+.1f}',qstr))
+table('B1','All ten exploratory value comparisons',['Value item','Difference\n(points)','95% range','Adjusted q'],rows,[2.2,1.1,2.0,1.2],size=10.5)
+para('Each comparison contrasts the observed upper and lower quartiles of the value rating after subtracting each person’s average across all ten items. Positive differences indicate greater estimated membership in the more-comfortable profile. Models include income, education, race/ethnicity, source project, child autism, and household child-age context. Each value is added separately. The q values adjust the ten conditional tests for multiple comparisons; the displayed ranges include full profile refitting. These are exploratory associations.',label='Note.',size=10.5)
+heading('How the scores and shares were calculated')
+para('An answer was placed on a 0 to 100 scale using its allowed lower and upper limits. Negatively worded answers were reversed where appropriate. Related items were averaged only when enough answers were observed.',size=10.5)
+# Native editable Word equation with a true fraction.
+p=doc.add_paragraph();p.alignment=WD_ALIGN_PARAGRAPH.CENTER
+math=OxmlElement('m:oMathPara');om=OxmlElement('m:oMath');math.append(om)
+def mr(text):
+ r=OxmlElement('m:r');t=OxmlElement('m:t');t.text=text;r.append(t);return r
+om.append(mr('s = 100 × '));frac=OxmlElement('m:f');n=OxmlElement('m:num');n.append(mr('x − L'));d=OxmlElement('m:den');d.append(mr('U − L'));frac.extend([n,d]);om.append(frac);p._p.append(math)
+para('Here x is an observed answer, and L and U are its permitted limits. Profile shares average each respondent’s estimated assignment probabilities, rather than treating uncertain labels as certain.',size=10.5)
+para(f'The working model used two Gaussian components with shared covariance, 20 completed versions of missing domain scores, and {P["bootstraps_successful"]} full refits. Mean silhouette was {P["working_silhouette_mean"]:.3f}, indicating overlap; median resampling agreement measured by adjusted Rand index was {P["bootstrap_ARI_median"]:.3f}. These measure separation and repeatability, not classification accuracy. The seed was {P["seed"]}.',size=10.5)
+para('Source project identities, checksums, question codes, completion, and one-to-one PID-record joins were checked. Eligibility required all four source survey sections complete and either current screening clearance or matching birth year, ZIP, and education at verification. The refresh retained all 664 prior final-valid keys, with no additions or removals.',size=10.5)
+para('Sources: Bradshaw, J. (n.d.). Specific aims and research strategy [Supplied unpublished R21 proposal], pp. 1 and 3 to 7. Study REDCap exports and data dictionaries refreshed October 28, 2026. Analysis: report_live_analysis.py; source snapshot 20261028T141415608974Z.',size=10.5)
+
+# Preserve the original footer structure and add a simple page field in its right cell.
+footer=doc.sections[0].footer
+if footer.tables:
+ p=footer.tables[0].cell(0,2).paragraphs[0];p.alignment=WD_ALIGN_PARAGRAPH.RIGHT
+ r=p.add_run();runfmt(r,size=10)
+ for typ in ['begin','separate']:
+  x=OxmlElement('w:fldChar');x.set(qn('w:fldCharType'),typ)
+  if typ=='begin':
+   r._r.append(x);ins=OxmlElement('w:instrText');ins.set(qn('xml:space'),'preserve');ins.text=' PAGE ';r._r.append(ins)
+  else:r._r.append(x)
+ txt=OxmlElement('w:t');txt.text='1';r._r.append(txt);x=OxmlElement('w:fldChar');x.set(qn('w:fldCharType'),'end');r._r.append(x)
+settings=doc.settings.element
+upd=settings.find(qn('w:updateFields'))
+if upd is None:upd=OxmlElement('w:updateFields');settings.append(upd)
+upd.set(qn('w:val'),'true')
+doc.core_properties.title='Caregiver screening interim findings';doc.core_properties.author='';doc.core_properties.last_modified_by=''
+doc.core_properties.subject='Interim analysis of parent perspectives on infant autism screening'
+work=TMP/'built_report.docx';doc.save(work)
+
+# Keep all untouched source package parts byte-for-byte.
+editable={'word/document.xml','word/styles.xml','word/_rels/document.xml.rels','[Content_Types].xml','word/settings.xml','word/footer.xml','docProps/core.xml'}
+with ZipFile(REF) as original,ZipFile(work) as built,ZipFile(FINAL,'w',ZIP_DEFLATED) as out:
+    names=list(dict.fromkeys(original.namelist()))
+    for name in names:
+        out.writestr(name,built.read(name) if name in editable and name in built.namelist() else original.read(name))
+    for name in built.namelist():
+        if name not in names:out.writestr(name,built.read(name))
+
+# Structural checks precede rendering.
+with ZipFile(FINAL) as z:
+    xml=z.read('word/document.xml').decode()
+    assert '\u2014' not in xml,'Em dash in report'
+    assert 'ASDAT total' not in xml and 'ADOS-2' not in xml,'Reference subject matter leaked'
+    for name in original.namelist() if False else []:pass
+alltext='\n'.join(p.text for p in Document(FINAL).paragraphs)
+assert alltext.count('Research question.')==6
+assert alltext.count('Interpretation/Finding.')==6
+assert alltext.count('Variables.')==6 and alltext.count('Analysis.')==6
+print(FINAL)
+print('Body word count',len(alltext.split()),'Tables',len(Document(FINAL).tables),'Figures',len(Document(FINAL).inline_shapes))

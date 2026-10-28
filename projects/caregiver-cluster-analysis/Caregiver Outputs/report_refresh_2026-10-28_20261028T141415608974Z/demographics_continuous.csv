@@ -1,0 +1,3 @@
+Characteristic,Cohort,Cohort N,Observed n,Missing / out-of-range n,Mean,SD,Median,Q1,Q3,Min,Max,Summary,Source field
+Caregiver age at survey response (years),All final-valid,664,155,509,34.303225806451614,6.1023459333471735,34.0,30.0,37.0,23.0,68.0,34.3 (SD 6.1); median 34 (IQR 30–37),"age_confirm_elig; original reported age, not recomputed current age"
+Caregiver age at survey response (years),Classifiable,645,150,495,34.02,5.3876194142701035,33.0,30.0,37.0,23.0,52.0,34.0 (SD 5.4); median 33 (IQR 30–37),"age_confirm_elig; original reported age, not recomputed current age"

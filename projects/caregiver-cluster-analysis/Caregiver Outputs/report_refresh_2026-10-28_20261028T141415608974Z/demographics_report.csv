@@ -1,0 +1,29 @@
+Characteristic,Category,All n,All %,Profile n,Profile %
+Source project,CAN Registry (PID 4797),58,8.734939759036145,56,8.682170542635658
+Source project,Global Online (PID 4581),506,76.20481927710843,492,76.27906976744185
+Source project,Mixed bilingual / archived online (PID 5749),97,14.608433734939759,94,14.573643410852712
+Source project,ICIS (PID 4931),3,0.45180722891566266,3,0.46511627906976744
+Caregiver gender,Man,220,33.13253012048193,214,33.17829457364341
+Caregiver gender,Woman,443,66.71686746987952,430,66.66666666666667
+Caregiver gender,Non-binary,1,0.15060240963855423,1,0.15503875968992248
+Caregiver gender,Other,0,0.0,0,0.0
+Caregiver gender,Prefer not to answer,0,0.0,0,0.0
+Caregiver gender,Unknown / not reported,0,0.0,0,0.0
+Household income,"$60,000 or less",109,16.41566265060241,101,15.65891472868217
+Household income,"$60,001–$100,000",266,40.06024096385542,262,40.62015503875969
+Household income,"Over $100,000",282,42.46987951807229,276,42.7906976744186
+Household income,Unknown / prefer not to answer,7,1.0542168674698795,6,0.9302325581395349
+Caregiver education,Below bachelor's degree,125,18.825301204819276,119,18.449612403100776
+Caregiver education,Bachelor's degree or higher,539,81.17469879518072,526,81.55038759689923
+Caregiver education,Unknown / not reported,0,0.0,0,0.0
+Race / ethnicity,White non-Hispanic,426,64.1566265060241,416,64.49612403100775
+Race / ethnicity,Black non-Hispanic,135,20.33132530120482,133,20.62015503875969
+Race / ethnicity,Hispanic,55,8.283132530120483,52,8.062015503875969
+Race / ethnicity,Multiracial or another race,27,4.066265060240964,26,4.0310077519379846
+Race / ethnicity,Unknown / unreported / ambiguous,21,3.1626506024096384,18,2.7906976744186047
+Has an autistic child,No,306,46.08433734939759,293,45.42635658914729
+Has an autistic child,Yes,358,53.91566265060241,352,54.57364341085271
+Has an autistic child,Unknown / not reported,0,0.0,0,0.0
+Household child age context,At least one child aged 12 months or younger,114,17.16867469879518,111,17.209302325581394
+Household child age context,Only children older than 12 months,548,82.53012048192771,532,82.48062015503876
+Household child age context,Unknown / not reported,2,0.30120481927710846,2,0.31007751937984496
