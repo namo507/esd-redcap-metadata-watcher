@@ -1,0 +1,9 @@
+{
+  "projection": "PCA, first imputation only",
+  "pc1_percent": 40.14905550486908,
+  "pc2_percent": 21.783789266814342,
+  "plotted_n": 581,
+  "suppressed_n": 64,
+  "min_bin_n": 5,
+  "disclaimer": "Density bins, not individuals; 2D projection does not establish separate parent types."
+}

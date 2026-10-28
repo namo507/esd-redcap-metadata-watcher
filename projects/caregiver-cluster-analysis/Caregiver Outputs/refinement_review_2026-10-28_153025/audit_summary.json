@@ -1,0 +1,15 @@
+{
+  "verified_n": 664,
+  "profile_n": 645,
+  "descriptive_only_n": 19,
+  "fully_observed_domain_n": 624,
+  "uncertain_n": 61,
+  "uncertain_percent": 9.45736434108527,
+  "bootstrap_runs": 100,
+  "bootstrap_ARI_mean": 0.8946986981013135,
+  "bootstrap_ARI_median": 0.9148269654715806,
+  "bootstrap_ARI_min": 0.5788378018586484,
+  "imputation_ARI_min": 0.981429802751248,
+  "imputation_ARI_mean": 0.9894627728465963,
+  "max_imputation_replay_error": 0.0
+}
