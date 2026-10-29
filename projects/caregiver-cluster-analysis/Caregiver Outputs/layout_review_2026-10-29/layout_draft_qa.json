@@ -1,0 +1,36 @@
+{
+  "draft": "/Users/namomac/esd-redcap-metadata-watcher/projects/caregiver-cluster-analysis/Cluster Analysis Report Layout Draft.docx",
+  "draft_sha256": "2ed70def1fb4826f373c6a4ffd7cb1704bd48380998ee7f872de690f375c4cba",
+  "created_utc": "2026-10-29T16:56:08.270780+00:00",
+  "pages": 5,
+  "full_item_rows": 15,
+  "unique_scores": 6,
+  "mapping_counts": [
+    2,
+    2,
+    2,
+    6,
+    1,
+    2
+  ],
+  "minimum_observed": [
+    2,
+    2,
+    2,
+    4,
+    1,
+    2
+  ],
+  "source_wording_options_and_directions": "passed against all fifteen verified mapping rows",
+  "construct_review": "passed independent source/context audit",
+  "visual_review": "passed; all five final PNGs opened and inspected",
+  "existing_report_unchanged": true,
+  "existing_report_sha256": "50f07a6178f3e1876d8a408612f8ea403f9a4bab1548c1a8a0f50acedbd7eb60",
+  "phase": "layout draft ready; user/team confirmation requested before full report integration",
+  "remaining_work": [
+    "Receive team layout confirmation or requested revisions",
+    "Integrate approved wording, summary and full item table into full report",
+    "Update cross-references and affected chart descriptions",
+    "Render and inspect every page of the full revised report"
+  ]
+}

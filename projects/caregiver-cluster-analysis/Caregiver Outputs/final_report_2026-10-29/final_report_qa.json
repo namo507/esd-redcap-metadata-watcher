@@ -1,0 +1,86 @@
+{
+  "completed_at": "2026-10-29T13:17:15.332876-04:00",
+  "phase": "finalized after explicit team layout approval",
+  "approval": {
+    "answer": "Team approves; integrate and finalize",
+    "date": "2026-10-29",
+    "source": "User response to the five-page layout review question"
+  },
+  "final_path": "/Users/namomac/esd-redcap-metadata-watcher/projects/caregiver-cluster-analysis/Cluster Analysis Report.docx",
+  "final_sha256": "192599ca9e49bb2a7abdb30282b3fef2286dab4cfcbad231523e942da8c936a1",
+  "previous_final_sha256": "50f07a6178f3e1876d8a408612f8ea403f9a4bab1548c1a8a0f50acedbd7eb60",
+  "source_snapshot": "20261028T141415608974Z",
+  "analysis_refitted": false,
+  "results_tables_preserved_exactly": 8,
+  "approved_tables_preserved_exactly": [
+    "six-score summary",
+    "15-item table",
+    "worked example"
+  ],
+  "source_metadata_checked": [
+    "4797_metadata.json",
+    "4581_metadata.json",
+    "5749_metadata.json",
+    "4931_metadata.json"
+  ],
+  "item_count": 15,
+  "score_count": 6,
+  "minimum_rules": [
+    2,
+    2,
+    2,
+    4,
+    1,
+    2
+  ],
+  "seven_analysis_sections_with_required_labels": true,
+  "construct_definitions": "support for screening; feelings about offer; practical time and appointments",
+  "appendices": {
+    "A": "15-item mapping",
+    "B": "scoring steps and worked example",
+    "C": "other question wording and created variables",
+    "D": "values and technical notes"
+  },
+  "native_equations": 1,
+  "editable_tables": 11,
+  "figures": 3,
+  "no_em_dashes": true,
+  "no_unresolved_tracked_changes": true,
+  "untouched_reference_package_parts_preserved": 22,
+  "rendered_pages": 17,
+  "main_report_pages": 10,
+  "render_directory": "/tmp/caregiver-integrated-report-2026-10-29/final-pages",
+  "all_final_page_pngs_opened_at_original_resolution": true,
+  "visual_review": "pass: no clipping, overlap, orphan paragraphs, split table rows, or broken captions",
+  "page_png_sha256": {
+    "page-1.png": "03a589c045a34ccceaa493f47953fde3aeac4c72987210e302637c28029a8a4b",
+    "page-2.png": "9042476b4a283a4f4267fb2c8421068473dd4a7c9e5b902719f3d812a39a9caa",
+    "page-3.png": "ea8ac23f118f981b6f2b942ef8028f1c1c3e62879d5b616d613bbc8d6431518e",
+    "page-4.png": "43ed49ee5a1f709c8223c152a2d1e73c8960eb14dff406203b7904a39ba9364d",
+    "page-5.png": "62837e6ff37f7b2ab7adaa3fefde91c785c274f4e6d086131cdc31a4615ae807",
+    "page-6.png": "5776087861b99b82844de7954a95e05bd427352b7be4c8b608a86d51c9e1d6c4",
+    "page-7.png": "00dd95ca53f34fd1b1b418bd7eaba39f5d7154da3cb3771cd118e6b4956dbd62",
+    "page-8.png": "b2eecd81801c762d3220f59fb09090bc2da7538ba63eeb042495d31a89c8a22d",
+    "page-9.png": "d32196867b08cf792be6e556f432fa7f41b5539107cd006628ad95ae84f60d9a",
+    "page-10.png": "0f24da8f26b7658d6d66c508114e953584d9c8b933ce0d2f86b07c6e324662f5",
+    "page-11.png": "daeb5b23b9eb4417833daa4e2f0e8bbe52b32787fead62f751ee741e758ecc10",
+    "page-12.png": "0d8e3595988fd3216839b0d02d283397c83e44c92a8ef95bff4c97a596a3fed5",
+    "page-13.png": "befcb751461a65990a9d6616ae9279bdd20b0f81067823e79344bc146c26a877",
+    "page-14.png": "7ba5d2b102e4caaea19802b848e6d5d884bb59b370749ee38785e12fd814e919",
+    "page-15.png": "d7b43df00f3ce0f6a2c6d9853d0ed5ead471292082130b98115603b2bc78e0ca",
+    "page-16.png": "5a3cbc363c6a8d1b15bc17be7c5dc4f5f7c9e1854664639eb2f8d80a1a4628c7",
+    "page-17.png": "d3c0380bdc8624fb19c35f60d343d9eabc449fb05e1b8349d415337945a56fc5"
+  },
+  "requirement_evidence": {
+    "team confirmation": "explicit user answer before full report integration",
+    "clear construct definitions": "page 2",
+    "in-text summary and six score links": "page 2 Table 2",
+    "all 15 questions and meanings": "pages 11\u201312 Table A1",
+    "combination and direction rules": "Table 2 and Appendix A; page 13 steps 1\u20134",
+    "methodology and missingness": "page 13 steps 1\u20136 and page 17 details",
+    "scoring example": "page 13 Table B1 and native equation",
+    "visualizations and cluster analyses": "pages 4\u20137; Figures 1\u20133 and Tables 4\u20136",
+    "useful findings retained": "eight original results tables exactly equal; all seven analysis blocks retained",
+    "formatting": "every final rendered page visually reviewed; no em dashes in document XML"
+  }
+}

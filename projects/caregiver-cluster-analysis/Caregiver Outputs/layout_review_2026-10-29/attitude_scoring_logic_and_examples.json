@@ -1,0 +1,232 @@
+{
+  "purpose": "Authoritative layout-review content only; no source refresh, respondent-data export, new clustering, or Word edit",
+  "scoring_order": [
+    "Harmonize verified English/Spanish field twins in the existing analysis inputs",
+    "Read allowed ranges and declared categorical codes from all four metadata dictionaries; stop on incompatibility or unexpected substantive branching",
+    "Treat nonnumeric, out-of-range or undeclared categorical answers as missing",
+    "Scale each observed source item to0–100 and reverse only the flagged items",
+    "Average available items within each of six scores only when that score meets its minimum-item rule",
+    "Retain a respondent for modeling only if at least4of6domain scores are observed; keep others in descriptive summaries",
+    "Create20completed domain-score datasets with bounded posterior iterative imputation",
+    "Within each completed dataset, independently fit StandardScaler and standardize all six domain scores",
+    "Fit the working two-component shared-covariance Gaussian mixture; align profiles across draws; average their assignment probabilities",
+    "Use100full-preprocessing bootstrap refits for uncertainty; refits repeat imputation, scaling, grouping and profile matching"
+  ],
+  "item_scale_formula": "s=100*(x-L)/(U-L); if reverse_flag=True, use100-s",
+  "domain_mean_formula": "D=sum(s for available items)/m, where m is observed-item count and m>=domain minimum",
+  "normalization_note": "0–100 ratings are score units, not percentages of parents. Ordinal response categories are treated as equally spaced by this scoring choice.",
+  "inclusion_boundary_example": {
+    "domain_values": [
+      {
+        "Positive affect (more positive)": 50,
+        "Emotional distress (less distress)": 60,
+        "Aversive feelings (less aversion)": 70,
+        "Visit feasibility (more feasible)": 80.0,
+        "Result usefulness (more useful)": null,
+        "Ethical support (more support)": null
+      },
+      {
+        "Positive affect (more positive)": 50,
+        "Emotional distress (less distress)": 60,
+        "Aversive feelings (less aversion)": 70,
+        "Visit feasibility (more feasible)": null,
+        "Result usefulness (more useful)": null,
+        "Ethical support (more support)": null
+      }
+    ],
+    "observed_domains": [
+      4,
+      3
+    ],
+    "eligible_for_imputation_and_grouping": [
+      true,
+      false
+    ]
+  },
+  "multiple_imputation": {
+    "unit": "Missing domain scores; not missing raw item answers",
+    "completed_datasets": 20,
+    "implementation": "sklearn.impute.IterativeImputer",
+    "estimator": "Default BayesianRidge estimator (estimator=None)",
+    "sample_posterior": true,
+    "max_iter": 15,
+    "initial_strategy": "median",
+    "min_value": 0,
+    "max_value": 100,
+    "skip_complete": true,
+    "random_seeds": [
+      20261022,
+      20261023,
+      20261024,
+      20261025,
+      20261026,
+      20261027,
+      20261028,
+      20261029,
+      20261030,
+      20261031,
+      20261032,
+      20261033,
+      20261034,
+      20261035,
+      20261036,
+      20261037,
+      20261038,
+      20261039,
+      20261040,
+      20261041
+    ],
+    "notes": [
+      "Initial median is only the starting step of iterative posterior imputation; this is not a single median-fill analysis",
+      "Observed domain scores remain observed; missing domains receive continuous bounded posterior draws",
+      "The pipeline does not impute insufficient raw item sets before applying domain minimums",
+      "No imputed respondent with fewer than4observed domain scores enters the primary model"
+    ]
+  },
+  "standardization": {
+    "implementation": "sklearn.preprocessing.StandardScaler",
+    "fit_separately_in_each_completed_dataset": true,
+    "formula": "z=(completed domain score - completed-sample domain mean)/completed-sample domain SD",
+    "variance_ddof": 0,
+    "constant_feature_behavior": "StandardScaler uses scale1 for a constant feature, yielding centered zeros; an entirely unobserved domain is rejected by caller checks",
+    "notes": [
+      "The raw0–100score is used for readable profile summaries; zscores are model inputs",
+      "The six domain columns, not all15items separately, enter the GMM",
+      "Zscores are not bounded0–100 and may be negative"
+    ]
+  },
+  "edge_cases_and_worked_examples": [
+    {
+      "name": "Reverse a two-item feeling score",
+      "synthetic_item_answers": {
+        "tfa_scared": 2,
+        "tfa_sad": 1
+      },
+      "score": "Emotional distress (less distress)",
+      "calculated_score": 87.5,
+      "explanation": "Scared2 on1–5 becomes25, reversed75; Sad1 becomes0, reversed100; mean(75,100)=87.5. Higher means less distress, not a percentage of parents."
+    },
+    {
+      "name": "Four observed feasibility items are enough",
+      "synthetic_item_answers": {
+        "tfa_difficult": 3,
+        "tfa_doable": 2,
+        "tfa_separate_difficult": 2,
+        "tfa_separate_doable": 3
+      },
+      "score": "Visit feasibility (more feasible)",
+      "calculated_score": 50.0,
+      "explanation": "Direct difficulty3=66.6667; reversed doable2=66.6667; direct separate difficulty2=33.3333; reversed separate doable3=33.3333; mean=50. The two missing series items are not filled at this stage."
+    },
+    {
+      "name": "Three feasibility answers are insufficient",
+      "synthetic_item_answers": {
+        "tfa_difficult": 3,
+        "tfa_doable": 2,
+        "tfa_separate_difficult": 2
+      },
+      "score": "Visit feasibility (more feasible)",
+      "calculated_score": null,
+      "explanation": "Only3of6observed: return a missing domain, not an average based on3answers. It may later be imputed only if the respondent has at least4of6observed domains overall."
+    },
+    {
+      "name": "An out-of-range slider answer becomes missing",
+      "synthetic_item_answers": {
+        "tfa_happy": 6,
+        "tfa_comfortable": 4
+      },
+      "score": "Positive affect (more positive)",
+      "calculated_score": null,
+      "explanation": "Happy6 is outside1–5 and is discarded. One remaining item does not meet the2of2minimum."
+    },
+    {
+      "name": "Undeclared categorical code becomes missing",
+      "synthetic_item_answers": {
+        "tfa_scan_any": 2.5,
+        "tfa_scan_mine": 3
+      },
+      "score": "Ethical support (more support)",
+      "calculated_score": null,
+      "explanation": "2.5 lies between the endpoints but is not a declared ethical-response code; it is discarded. Both ethical items are required."
+    },
+    {
+      "name": "Two reversed ethical ratings",
+      "synthetic_item_answers": {
+        "tfa_scan_any": 2,
+        "tfa_scan_mine": 3
+      },
+      "score": "Ethical support (more support)",
+      "calculated_score": 70.0,
+      "explanation": "Raw2 on1–6 becomes80after reversal; raw3 becomes60; average70."
+    },
+    {
+      "name": "Detection-only usefulness example",
+      "synthetic_item_answers": {
+        "tfa_overall_help": 2
+      },
+      "score": "Result usefulness (more useful)",
+      "calculated_score": 66.66666666666666,
+      "explanation": "Somewhat helpful is raw2 on1–4; reversed score100*(4-2)/3=66.6667. One answer is sufficient for this one-item domain."
+    }
+  ],
+  "important_cautions": [
+    "The six study-created summaries do not establish six validated psychometric constructs or complete coverage of all seven TFA constructs",
+    "Affective items refer to being offered the imagined test, not feelings after receiving an actual positive result",
+    "Difficulty response codes already increase toward ease, despite the negative word difficult in the question",
+    "The usefulness item mixes helpfulness ratings with not wanting to know; treating all four options as one equally spaced ordering is a modeling assumption",
+    "The ethics and morality questions concern offering/using screening; they do not ask whether all parents must be required to screen",
+    "Intermediate positions on the emotion sliders have no invented verbal labels",
+    "Healthcare trust, method ease, accuracy requirements, values, demographics and screening intention do not form these six scores; detection-only usefulness does",
+    "Unexpected substantive branching stops scoring; verified language gates are handled as language harmonization, not substantive skips"
+  ],
+  "source_snapshot": "20261028T141415608974Z",
+  "created_at": "2026-10-29T12:42:14.894619-04:00",
+  "metadata_sha256_checked": {
+    "4797_metadata.json": "0d06eff59efc41853a66a60585a4ea4a5cf00f932acdb9828d9ada80ec8ce92a",
+    "4581_metadata.json": "1a779df0da66aacbc517196037bc08d944963adea4cd7c7a131219a68cc2dc25",
+    "5749_metadata.json": "59737d53c013c89c005cad54a70fdecc1f26fc2619e92682858db813ec4d6cf5",
+    "4931_metadata.json": "0d06eff59efc41853a66a60585a4ea4a5cf00f932acdb9828d9ada80ec8ce92a"
+  },
+  "core_sha256": "fe65e82cb5b64e89aff6bf29fbcce32ee884061fe790dadcb4938fb509efd294",
+  "live_analysis_script_sha256": "122672455e2c76694ac0d2297553b2a0aae9d6a9cdb4f49b4a65c76f9405f5b4",
+  "question_wording_variants_by_pid": {},
+  "output_checks": {
+    "mapping_rows": 15,
+    "unique_source_items": 15,
+    "score_summary_rows": 6,
+    "minimum_rules": [
+      {
+        "score": "Positive affect (more positive)",
+        "minimum_observed_items": 2,
+        "unique_items": 2
+      },
+      {
+        "score": "Emotional distress (less distress)",
+        "minimum_observed_items": 2,
+        "unique_items": 2
+      },
+      {
+        "score": "Aversive feelings (less aversion)",
+        "minimum_observed_items": 2,
+        "unique_items": 2
+      },
+      {
+        "score": "Visit feasibility (more feasible)",
+        "minimum_observed_items": 4,
+        "unique_items": 6
+      },
+      {
+        "score": "Result usefulness (more useful)",
+        "minimum_observed_items": 1,
+        "unique_items": 1
+      },
+      {
+        "score": "Ethical support (more support)",
+        "minimum_observed_items": 2,
+        "unique_items": 2
+      }
+    ],
+    "synthetic_scoring_checks_passed": 7
+  },
+  "text_extraction": "HTML markup removed, entities decoded, whitespace normalized. Source words/codes and punctuation are retained; formatting is not reproduced. Primary exact wording usesPID4797English fields and all-four-PID variants are recorded if different."
+}
