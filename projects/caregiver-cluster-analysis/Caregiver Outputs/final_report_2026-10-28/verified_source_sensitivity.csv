@@ -1,0 +1,4 @@
+Analysis,Training n,ARI,Profile 2 share %
+Primary unweighted,645,1.0,59.19303611921091
+Equal-source reporting weights,645,1.0,78.82808087040526
+Equal-source resampled refit,645,0.9327403221068445,60.54562151394891

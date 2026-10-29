@@ -1,0 +1,68 @@
+{
+  "file": "/Users/namomac/esd-redcap-metadata-watcher/projects/caregiver-cluster-analysis/Cluster Analysis Report.docx",
+  "sha256": "50f07a6178f3e1876d8a408612f8ea403f9a4bab1548c1a8a0f50acedbd7eb60",
+  "pages": 13,
+  "main_pages": 9,
+  "appendix_pages": 4,
+  "tables": 8,
+  "figures": 3,
+  "native_equations": 1,
+  "analysis_blocks": [
+    {
+      "question": 1,
+      "all_six_labels_in_order": true
+    },
+    {
+      "question": 2,
+      "all_six_labels_in_order": true
+    },
+    {
+      "question": 3,
+      "all_six_labels_in_order": true
+    },
+    {
+      "question": 4,
+      "all_six_labels_in_order": true
+    },
+    {
+      "question": 5,
+      "all_six_labels_in_order": true
+    },
+    {
+      "question": 6,
+      "all_six_labels_in_order": true
+    },
+    {
+      "question": 7,
+      "all_six_labels_in_order": true
+    }
+  ],
+  "section_and_page_flow": "passed, each analysis and its finding on one page",
+  "numeric_review": "independent replay and aggregate cross-checks passed",
+  "source_snapshot": "20261028T141415608974Z",
+  "refinement_notes": [
+    {
+      "name": "caregiver_complete_refinement.md",
+      "sha256": "e3831f02d3d607375da3e74be20e027cf669f034e47c40bf0dd68ada323c8ccf"
+    },
+    {
+      "name": "Caregiver Screening Cluster Analysis Report.md",
+      "sha256": "429c010b0304dabf4cc165b0dd80a019f30bd2aaf1e804a933bd16a3fb0b9bb1"
+    },
+    {
+      "name": "Stakeholder-Friendly Cluster Analysis Strategies.md",
+      "sha256": "43b0c82ad08ff5b85d28fdc090bedcdf268214732cffdba62c5854c4f45ef6b5"
+    },
+    {
+      "name": "cluster-refinements.md",
+      "sha256": "b2b5f87d9c9a6a7344f776c5c033d9e3a34309aec90878fc23539fe337c223ca"
+    }
+  ],
+  "preserved_reference_parts": 22,
+  "wording_and_math_structure": "passed",
+  "visual_review": "passed, every one of the 13 final page PNGs opened and inspected",
+  "final_render": "/tmp/caregiver-final-report/final-pages",
+  "completed_utc": "2026-10-28T20:16:37.380878+00:00",
+  "figure_and_table_notes": "source denominators, scale directions, projection suppression and uncertainty described",
+  "layout": "no split analysis blocks, clipped text, blank pages, orphan captions or broken table rows"
+}

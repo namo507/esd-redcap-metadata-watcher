@@ -1,0 +1,13 @@
+{
+  "projection": "PCA of standardized six-domain data, first of 20 replayed imputations",
+  "labels": "Bin majority of modal assignments from averaged 20-imputation probabilities, matched by response order",
+  "denominator_n": 645,
+  "plotted_n": 581,
+  "suppressed_n": 64,
+  "min_bin_n": 5,
+  "bin_width_pc_units": 0.65,
+  "pc1_percent": 40.14905550486908,
+  "pc2_percent": 21.783789266814342,
+  "total_first_two_percent": 61.93284477168341,
+  "disclaimer": "Bins contain at least five responses; omitted small bins account for the rest of the 645-response denominator. Colors show pooled-label bin majorities, not individual assignments. This 2D projection does not establish separate natural parent types."
+}

@@ -1,0 +1,23 @@
+{
+  "verified_n": 664,
+  "classifiable_n": 645,
+  "uncertain_n": 61,
+  "uncertain_percent": 9.45736434108527,
+  "bootstrap_models_reused": 100,
+  "bootstrap_refits_performed": 0,
+  "bootstrap_ARI_mean": 0.8946986981013135,
+  "bootstrap_ARI_median": 0.9148269654715806,
+  "max_replay_error": 0.0,
+  "input_sha256": {
+    "analysis_inputs.joblib": "7bdd9a0a3ba58073102a0b9c475a938d32c93db1604446c5bf9e0be1ec7c6042",
+    "fitted_models.joblib": "7da679089157d79b2dd40d0f68106535f13bd8c9d20cfa283c29fe3d8524dc31"
+  },
+  "source_snapshot": "20261028T141415608974Z",
+  "checks": "Both review folders agree with independently replayed method metrics and independently recalculated source-weight sensitivities",
+  "caveats": [
+    "GMM, k-means and Ward all compared at configured k=2; comparisons do not select natural types",
+    "ARI measures agreement of fitted assignments, not predictive accuracy",
+    "Equal-project reporting weights change the target to 25% per project, including ICIS n=3; they do not establish community representativeness",
+    "The source-balanced refit retrains on resampled project balance, then reports assignments on the original 645-response cohort"
+  ]
+}

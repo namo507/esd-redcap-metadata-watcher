@@ -1,0 +1,5 @@
+Source project,All final-valid n,Classifiable n,Observed cohort weight %,Equal-project target weight %,Profile 2 probability share %,Note
+Global Online project (PID 4581),506,492,76.27906976744185,25.0,53.65301683678416,
+Mixed bilingual / archived online project (PID 5749),97,94,14.573643410852712,25.0,63.87904402264811,Includes 80 verified archived online and 17 newer bilingual-project responses
+CAN Registry project (PID 4797),58,56,8.682170542635658,25.0,97.81609598486308,
+ICIS project (PID 4931),3,3,0.46511627906976744,25.0,99.96416663732569,ICIS has only 3 responses; equal-project weighting deliberately gives this tiny source 25%
