@@ -113,9 +113,9 @@ PROJECT_CONFIG: dict[str, ProjectConfig] = {
         milestone_end=dt.date(2028, 12, 1),
         milestone_months=(4, 8, 12),
         historical_actuals={
-            "Total": [63, 108, 128, 151, 172, 219],
-            "Minority": [25, 48, 59, 84, 96, 99],
-            "Hispanic": [5, 5, 7, 8, 11, 16],
+            "Total": [63, 108, 128, 151, 172, 219, 219],
+            "Minority": [25, 48, 59, 84, 96, 99, 80],
+            "Hispanic": [5, 5, 7, 8, 11, 16, 16],
         },
         previous_targets={
             "Total": [90, 110, 130, 150, 170, 190, 200, None, None, None, 160],
