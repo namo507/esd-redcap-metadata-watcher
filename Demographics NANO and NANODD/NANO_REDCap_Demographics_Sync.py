@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Backfill CSBS birth details from Survey Consent (4218) to Lab Consent (5484).
+"""Backfill CSBS demographics from Survey Consent (4218) to Lab Consent (5484).
 
 Use Python 3.10+ on an institution-approved host. Configure
-NANO_SURVEY_REDCAP_TOKEN and NANO_LAB_REDCAP_TOKEN through the host's
-secret manager. Interactive runs can enter the tokens at hidden prompts.
+NANO_SURVEY_REDCAP_TOKEN/NANO_API_TOKEN and
+NANO_LAB_REDCAP_TOKEN/TOKEN_NANO_LAB_ASSESSMENTS_5484 through the host's
+secret manager or a local .env file. Interactive runs can enter tokens at
+hidden prompts.
 
 Run this script with no flags for a dry run. Use --apply to write and verify
 the missing fields. Use --record to limit a run to a single merged record ID.
@@ -20,6 +22,7 @@ import sys
 from collections import Counter
 from datetime import date
 from decimal import Decimal, InvalidOperation
+from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import HTTPRedirectHandler, Request, build_opener
@@ -29,6 +32,12 @@ API_URL = "https://redcap.research.sc.edu/api/"
 CONSENT = "consent_arm_1"
 BIRTH_FIELDS = ("demo_dob", "demo_duedate", "demo_gaweeks", "demo_gadays")
 DATE_FIELDS = {"demo_dob", "demo_duedate"}
+FORM_STATUS_FIELD = "demographics_complete_this_first_complete"
+FORM_STATUS_VALUES = {"0", "1", "2"}
+TOKEN_ENV_ALIASES = {
+    "survey": ("NANO_SURVEY_REDCAP_TOKEN", "NANO_API_TOKEN"),
+    "lab": ("NANO_LAB_REDCAP_TOKEN", "TOKEN_NANO_LAB_ASSESSMENTS_5484"),
+}
 
 
 class SyncError(RuntimeError):
@@ -108,6 +117,21 @@ def canonical(field, value):
     return format(number.normalize(), "f")
 
 
+def canonical_form_status(value):
+    status = (value or "").strip()
+    if not status:
+        return ""
+    if status not in FORM_STATUS_VALUES:
+        raise ValueError("Invalid demographics completion status.")
+    return status
+
+
+def canonical_export_value(field, value):
+    if field == FORM_STATUS_FIELD:
+        return canonical_form_status(value)
+    return canonical(field, value)
+
+
 def row_updates(record_id, source, destination):
     # Compare the secondary study identifiers when both projects have them.
     src_study_id = (source.get("demo_id2") or "").strip()
@@ -117,6 +141,8 @@ def row_updates(record_id, source, destination):
     try:
         src = {field: canonical(field, source[field]) for field in BIRTH_FIELDS}
         lab = {field: canonical(field, destination.get(field)) for field in BIRTH_FIELDS}
+        src_form_status = canonical_form_status(source.get(FORM_STATUS_FIELD))
+        lab_form_status = canonical_form_status(destination.get(FORM_STATUS_FIELD))
     except (InvalidOperation, ValueError):
         return "invalid_birth_details", {}
     if not src["demo_dob"]:
@@ -126,6 +152,8 @@ def row_updates(record_id, source, destination):
     if any(src[field] and lab[field] and src[field] != lab[field] for field in BIRTH_FIELDS):
         return "existing_birth_detail_conflicts", {}
     updates = {field: src[field] for field in BIRTH_FIELDS if src[field] and not lab[field]}
+    if src_form_status and src_form_status != lab_form_status:
+        updates[FORM_STATUS_FIELD] = src_form_status
     if not updates:
         return "records_already_current", {}
     return "records_with_missing_values", {
@@ -138,7 +166,9 @@ def sync(lab, survey, *, apply=False, record_id=None):
     survey.confirm_identity()
     source_ids = [record_id] if record_id else []
     sources = consent_by_id(survey.records(
-        ("demo_id", "demo_id2", *BIRTH_FIELDS), ids=source_ids, events=[CONSENT]
+        ("demo_id", "demo_id2", *BIRTH_FIELDS, FORM_STATUS_FIELD),
+        ids=source_ids,
+        events=[CONSENT],
     ), "demo_id")
     merged_ids = sorted(r for r in sources if re.fullmatch(r"\d+", r))
     if record_id and not merged_ids:
@@ -155,7 +185,9 @@ def sync(lab, survey, *, apply=False, record_id=None):
     if not matched_ids:
         return {"mode": "apply" if apply else "dry run", **tally}
     destinations = consent_by_id(lab.records(
-        ("record_id", "demo_id", *BIRTH_FIELDS), ids=matched_ids, events=[CONSENT]
+        ("record_id", "demo_id", *BIRTH_FIELDS, FORM_STATUS_FIELD),
+        ids=matched_ids,
+        events=[CONSENT],
     ), "record_id")
     updates = []
     for rec in matched_ids:
@@ -169,13 +201,13 @@ def sync(lab, survey, *, apply=False, record_id=None):
                              overwriteBehavior="normal", returnContent="count",
                              forceAutoNumber="false")
         checked = consent_by_id(lab.records(
-            ("record_id", *BIRTH_FIELDS),
+            ("record_id", *BIRTH_FIELDS, FORM_STATUS_FIELD),
             ids=[r["record_id"] for r in updates], events=[CONSENT],
         ), "record_id")
         tally["records_verified"] = sum(
             patch["record_id"] in checked and all(
-                canonical(field, checked[patch["record_id"]][field]) == patch[field]
-                for field in BIRTH_FIELDS if field in patch
+                canonical_export_value(field, checked[patch["record_id"]].get(field)) == patch[field]
+                for field in (*BIRTH_FIELDS, FORM_STATUS_FIELD) if field in patch
             ) for patch in updates
         )
         if result.get("count") != len(updates) or tally["records_verified"] != len(updates):
@@ -183,13 +215,38 @@ def sync(lab, survey, *, apply=False, record_id=None):
     return {"mode": "apply" if apply else "dry run", **tally}
 
 
-def read_token(var_name):
-    value = os.environ.get(var_name)
-    if not value and sys.stdin.isatty():
-        value = getpass.getpass(f"{var_name}: ")
-    if not value or not re.fullmatch(r"[a-fA-F0-9]{32}", value):
-        raise SyncError(f"Provide the correct REDCap token as {var_name}.")
-    return value
+def load_local_env():
+    env_path = Path(__file__).resolve().parents[1] / ".env"
+    if not env_path.exists():
+        return
+    for raw_line in env_path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = key.strip()
+        if not key or key in os.environ:
+            continue
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in {"'", '"'}:
+            value = value[1:-1]
+        os.environ[key] = value
+
+
+def read_token(*var_names):
+    pattern = r"[a-fA-F0-9]{32}"
+    for var_name in var_names:
+        value = (os.environ.get(var_name) or "").strip()
+        if not value:
+            continue
+        if not re.fullmatch(pattern, value):
+            raise SyncError(f"{var_name} is set but is not a valid REDCap token.")
+        return value
+    if sys.stdin.isatty():
+        entered = getpass.getpass(f"{'/'.join(var_names)}: ").strip()
+        if re.fullmatch(pattern, entered):
+            return entered
+    raise SyncError(f"Provide a REDCap token in one of: {', '.join(var_names)}.")
 
 
 def main():
@@ -200,8 +257,9 @@ def main():
     if args.record is not None and not re.fullmatch(r"\d+", args.record):
         parser.error("--record must be a merged numeric record ID.")
     try:
-        survey = RedcapProject(4218, read_token("NANO_SURVEY_REDCAP_TOKEN"))
-        lab = RedcapProject(5484, read_token("NANO_LAB_REDCAP_TOKEN"))
+        load_local_env()
+        survey = RedcapProject(4218, read_token(*TOKEN_ENV_ALIASES["survey"]))
+        lab = RedcapProject(5484, read_token(*TOKEN_ENV_ALIASES["lab"]))
         stats = sync(lab, survey, apply=args.apply, record_id=args.record)
     except SyncError as exc:
         print(exc, file=sys.stderr)
